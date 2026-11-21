@@ -13,7 +13,7 @@ namespace Karkas.Core
         public static GameFlow Instance { get; private set; }
 
         [Tooltip("Имена сцен в Build Settings, по порядку. Первая — 01_Awakening.")]
-        [SerializeField] List<string> sceneOrder = new List<string> { "01_Awakening", "02_Dialogue" };
+        [SerializeField] List<string> sceneOrder = new List<string> { "01_Awakening", "02_Swamp", "03_Duke" };
 
         [SerializeField] StoryState storyState;
         [Tooltip("Копия ассета на время игры, чтобы счётчики не сохранились в файл сами.")]
@@ -56,22 +56,34 @@ namespace Karkas.Core
 
         public void LoadNext()
         {
-            string current = SceneManager.GetActiveScene().name;
-            int index = sceneOrder != null ? sceneOrder.IndexOf(current) : -1;
-            if (index < 0)
+            LoadNextOr(null);
+        }
+
+        /// <summary>
+        /// Грузит следующую сцену из списка. Если GameFlow нет или текущей сцены
+        /// в списке нет — грузит fallback (для болота это 03_Duke).
+        /// </summary>
+        public static void LoadNextOr(string fallbackScene)
+        {
+            if (Instance != null)
             {
-                Debug.LogWarning($"GameFlow: сцена «{current}» не найдена в списке.", this);
-                return;
+                string current = SceneManager.GetActiveScene().name;
+                int index = Instance.sceneOrder != null ? Instance.sceneOrder.IndexOf(current) : -1;
+                if (index >= 0 && Instance.sceneOrder != null && index + 1 < Instance.sceneOrder.Count)
+                {
+                    string next = Instance.sceneOrder[index + 1];
+                    if (!string.IsNullOrEmpty(next))
+                    {
+                        SceneManager.LoadScene(next);
+                        return;
+                    }
+                }
             }
 
-            int next = index + 1;
-            if (next >= sceneOrder.Count)
-            {
-                Debug.Log("GameFlow: это последняя сцена в списке.", this);
-                return;
-            }
-
-            SceneManager.LoadScene(sceneOrder[next]);
+            if (!string.IsNullOrEmpty(fallbackScene))
+                SceneManager.LoadScene(fallbackScene);
+            else
+                Debug.LogWarning("GameFlow: некуда переходить.");
         }
 
         public void LoadSceneByName(string sceneName)

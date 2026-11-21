@@ -53,6 +53,9 @@ namespace Karkas.Dialogue
 
         public List<DialogueChoice> choices = new List<DialogueChoice>();
 
+        [Tooltip("Следующая реплика, если выбора нет. -1 = дальше по списку, -2 = конец диалога.")]
+        public int nextLineIndex = -1;
+
         public bool HasChoices => choices != null && choices.Count > 0;
 
         public string SpeakerOrNarration =>

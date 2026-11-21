@@ -1,6 +1,7 @@
 using System.Collections;
 using UnityEngine;
 using UnityEngine.Events;
+using UnityEngine.SceneManagement;
 using Karkas.Core;
 
 namespace Karkas.Awakening
@@ -163,7 +164,10 @@ namespace Karkas.Awakening
                 yield return null;
 
             OnFinished?.Invoke();
-            // Диалог пока не трогаем: даже если флаг оставлен в старой сцене, следующую не грузим.
+            if (GameFlow.Instance != null)
+                GameFlow.Instance.LoadNext();
+            else
+                SceneManager.LoadScene("02_Swamp");
         }
     }
 }

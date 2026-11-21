@@ -334,6 +334,13 @@ namespace Karkas.Dialogue
         {
             waitingForAdvance = false;
             int next = lineIndex + 1;
+            if (CurrentLine != null && CurrentLine.nextLineIndex == -2)
+            {
+                EndDialogue();
+                return;
+            }
+            if (CurrentLine != null && CurrentLine.nextLineIndex >= 0)
+                next = CurrentLine.nextLineIndex;
             if (next >= activeData.LineCount)
             {
                 EndDialogue();

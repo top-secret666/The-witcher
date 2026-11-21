@@ -18,15 +18,24 @@ using Karkas.UI;
 namespace Karkas.Editor
 {
     /// <summary>
-    /// Создаёт две сцены с нуля: пробуждение и диалог. Старые 01/02 просто перезаписываются.
-    /// Меню: Karkas → Create Scene 01_Awakening / 02_Dialogue / Create Both Scenes.
+    /// Собирает сцены демки из меню Karkas. Основное: Create All Scenes
+    /// (01_Awakening, 02_Swamp, 03_Duke). Старая 02_Dialogue остаётся как отдельный пункт,
+    /// из Build Settings при полной сборке выключается, файлы диалогов не удаляются.
     /// </summary>
-    public static class SceneBuilder
+    public static partial class SceneBuilder
     {
         const string Scene01Path = "Assets/Scenes/01_Awakening.unity";
         const string Scene02Path = "Assets/Scenes/02_Dialogue.unity";
         const string Scene01Name = "01_Awakening";
         const string Scene02Name = "02_Dialogue";
+        const string Scene02SwampPath = "Assets/Scenes/02_Swamp.unity";
+        const string Scene02SwampName = "02_Swamp";
+        const string Scene03DukePath = "Assets/Scenes/03_Duke.unity";
+        const string Scene03DukeName = "03_Duke";
+        const string PhilosopherSwampDialoguePath = "Assets/Data/Dialogues/PhilosopherSwampDialogue.asset";
+        const string DukeDialoguePath = "Assets/Data/Dialogues/DukeDialogue.asset";
+        const string PhilosopherStylePath = "Assets/Data/Dialogues/PhilosopherStyle.asset";
+        const string DukeStylePath = "Assets/Data/Dialogues/DukeStyle.asset";
 
         const string VideoClipPath = "Assets/Art/forest_awakening.mp4";
         const string RenderTexturePath = "Assets/Art/ForestRT.renderTexture";
@@ -59,6 +68,22 @@ namespace Karkas.Editor
         static TMP_FontAsset s_HintFont;
         static readonly List<string> s_Notes = new List<string>();
 
+        [MenuItem("Karkas/Create All Scenes", false, 0)]
+        public static void CreateAllScenesMenu()
+        {
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+                return;
+            s_Notes.Clear();
+            s_Font = EnsureCyrillicFont();
+            // 01_Awakening не пересобираем: сцена уже принята.
+            CreateSwampScene();
+            CreateDukeScene();
+            SetMainBuildSettings(Scene01Path, Scene02SwampPath, Scene03DukePath);
+            LogDone(
+                "Собраны 02_Swamp и 03_Duke от первого лица. 01_Awakening не трогали.\n" +
+                "Открой 01_Awakening и нажми Play. Старая 02_Dialogue в билде выключена.");
+        }
+
         [MenuItem("Karkas/Create Scene 01_Awakening", false, 1)]
         public static void CreateAwakeningSceneMenu()
         {
@@ -86,16 +111,8 @@ namespace Karkas.Editor
         [MenuItem("Karkas/Create Both Scenes", false, 3)]
         public static void CreateBothScenesMenu()
         {
-            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
-                return;
-            s_Notes.Clear();
-            s_Font = EnsureCyrillicFont();
-            CreateAwakeningScene();
-            CreateDialogueScene();
-            AddToBuildSettingsFirst(Scene01Path, Scene02Path);
-            LogDone(
-                "Обе сцены созданы. Для проверки открой 01_Awakening и нажми Play.\n" +
-                "Пробуждение само диалог не запускает: в конце остаётся чёрный экран.");
+            // Старое меню теперь собирает весь кусок 1–3, как Create All Scenes.
+            CreateAllScenesMenu();
         }
 
         // ------------------------------------------------------------------
@@ -159,6 +176,9 @@ namespace Karkas.Editor
             presentImage.material = null;
             present.gameObject.AddComponent<IntegerLetterbox>();
 
+            StoryState storyState = EnsureStoryState();
+            CreateGameFlow(storyState);
+
             GameObject awakeningGo = new GameObject("Awakening");
             var sequence = awakeningGo.AddComponent<AwakeningSequence>();
             var cutsceneSkip = awakeningGo.AddComponent<CutsceneSkip>();
@@ -180,7 +200,7 @@ namespace Karkas.Editor
                 so.FindProperty("noise").objectReferenceValue = noise;
                 so.FindProperty("cutsceneSkip").objectReferenceValue = cutsceneSkip;
                 so.FindProperty("playOnStart").boolValue = true;
-                so.FindProperty("loadNextOnFinished").boolValue = false;
+                so.FindProperty("loadNextOnFinished").boolValue = true;
                 so.FindProperty("duration").floatValue = WakeTimeline.DurationSeconds;
                 so.FindProperty("ticksPerSecond").floatValue = WakeTimeline.TicksPerSecond;
             });
@@ -425,9 +445,10 @@ namespace Karkas.Editor
                 so.FindProperty("cloneStoryStateOnPlay").boolValue = true;
                 so.FindProperty("dontDestroyOnLoad").boolValue = true;
                 SerializedProperty order = so.FindProperty("sceneOrder");
-                order.arraySize = 2;
+                order.arraySize = 3;
                 order.GetArrayElementAtIndex(0).stringValue = Scene01Name;
-                order.GetArrayElementAtIndex(1).stringValue = Scene02Name;
+                order.GetArrayElementAtIndex(1).stringValue = Scene02SwampName;
+                order.GetArrayElementAtIndex(2).stringValue = Scene03DukeName;
             });
             return flow;
         }
@@ -1296,6 +1317,25 @@ namespace Karkas.Editor
         // ------------------------------------------------------------------
         // Build Settings и утилиты
         // ------------------------------------------------------------------
+
+        static void SetMainBuildSettings(params string[] paths)
+        {
+            var incoming = new HashSet<string>(paths);
+            var list = new List<EditorBuildSettingsScene>();
+            foreach (string path in paths)
+                list.Add(new EditorBuildSettingsScene(path, true));
+            foreach (EditorBuildSettingsScene scene in EditorBuildSettings.scenes)
+            {
+                if (incoming.Contains(scene.path))
+                    continue;
+                bool enabled = scene.enabled;
+                if (scene.path == Scene02Path)
+                    enabled = false;
+                list.Add(new EditorBuildSettingsScene(scene.path, enabled));
+            }
+
+            EditorBuildSettings.scenes = list.ToArray();
+        }
 
         static void AddToBuildSettingsFirst(params string[] paths)
         {
