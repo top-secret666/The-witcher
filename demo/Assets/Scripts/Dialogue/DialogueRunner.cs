@@ -38,6 +38,9 @@ namespace Karkas.Dialogue
         [Header("Связанные панели")]
         [SerializeField] DialogueHistory history;
 
+        [Tooltip("Запустить диалог в Start. Для сцены 02, где нет пробуждения.")]
+        [SerializeField] bool startOnAwake;
+
         [Header("Тайминги")]
         [SerializeField] float secondsPerChar = NormalSecondsPerChar;
         [SerializeField] float autoSecondsPerChar = AutoSecondsPerChar;
@@ -87,6 +90,12 @@ namespace Karkas.Dialogue
                 // maxVisibleCharacters считает символы TMP; для истории достаточно обрезки строки.
                 return visibleChars >= totalChars ? full : full.Substring(0, Mathf.Min(end, full.Length));
             }
+        }
+
+        void Start()
+        {
+            if (startOnAwake)
+                StartDialogue();
         }
 
         /// <summary>Старт того диалога, который назначен в инспекторе. Для UnityEvent (после пробуждения).</summary>

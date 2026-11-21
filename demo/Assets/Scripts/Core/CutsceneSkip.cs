@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.Events;
 using TMPro;
+using Karkas.Awakening;
 
 namespace Karkas.Core
 {
@@ -20,6 +21,8 @@ namespace Karkas.Core
         [SerializeField] TMP_Text hintText;
         [SerializeField] string hint = DefaultHint;
         [SerializeField] bool beginOnStart;
+        [Tooltip("Во сколько раз таймлайн быстрее стены. Как в прототипе: 16/33. Задержка 1,5 с таймлайна ≈ 3,1 с реальных.")]
+        [SerializeField] float timelineSecondsPerWallSecond = WakeTimeline.TimelineSecondsPerWallSecond;
 
         public UnityEvent OnSkip;
 
@@ -48,14 +51,17 @@ namespace Karkas.Core
             if (!started || skipped)
                 return;
 
-            elapsed += Time.deltaTime;
+            float rate = timelineSecondsPerWallSecond > 0.01f
+                ? timelineSecondsPerWallSecond
+                : WakeTimeline.TimelineSecondsPerWallSecond;
+            elapsed += Time.deltaTime * rate;
             if (!CanSkip && elapsed >= skipDelaySeconds)
             {
                 CanSkip = true;
                 ShowHint();
             }
 
-            if (CanSkip && Input.GetKeyDown(KeyCode.Space))
+            if (CanSkip && (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)))
                 Skip();
         }
 

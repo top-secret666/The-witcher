@@ -13,7 +13,7 @@ namespace Karkas.Core
         public static GameFlow Instance { get; private set; }
 
         [Tooltip("Имена сцен в Build Settings, по порядку. Первая — 01_Awakening.")]
-        [SerializeField] List<string> sceneOrder = new List<string> { "01_Awakening" };
+        [SerializeField] List<string> sceneOrder = new List<string> { "01_Awakening", "02_Dialogue" };
 
         [SerializeField] StoryState storyState;
         [Tooltip("Копия ассета на время игры, чтобы счётчики не сохранились в файл сами.")]
