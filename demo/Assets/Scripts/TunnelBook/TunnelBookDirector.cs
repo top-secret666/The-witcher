@@ -11,7 +11,9 @@ namespace Karkas.TunnelBook
     /// Blur follows the Artistic Blur radius of each slide (smooth blend between pre-blurred textures).
     /// Two extras on top of the slide data:
     ///  - layer lag: near cards follow the head bob a little more and about 0.05 s later than far cards (secondary motion);
-    ///  - calm far layers: the far sky/tower grows less over the walk than on the slides.
+    ///  - calm far layers: the far sky/tower grows less over the walk than on the slides;
+    ///  - side tree spread: pines and trees left and right of the road start close to the path
+    ///    (slide 30) and move apart as we walk, opening the view (as in the presentation).
     /// </summary>
     [ExecuteAlways]
     public class TunnelBookDirector : MonoBehaviour
@@ -49,6 +51,10 @@ namespace Karkas.TunnelBook
         public float farCalmDepth = 140f;      // only cards at this depth or farther
         [Range(0f, 1f)] public float farGrowthKeep = 0.45f; // 1 = like the slides (about +16%), 0.45 = about +7%
         public Vector2 vanishPoint = new Vector2(0.5f, 0.6f);  // screen point the far cards grow from
+
+        [Header("Side tree spread (the forest opens as you walk)")]
+        [Range(0f, 2f)] public float sideSpreadStrength = 0.25f; // 0 = off, 0.25 = a clear but quiet opening
+        public string[] sideSpreadTracks = { "front_pines", "mid_trees", "left_trees" };
 
         Doc doc;
         Material[] mats;
@@ -106,6 +112,18 @@ namespace Karkas.TunnelBook
             else { lagBob = curBob; lagBobVel = Vector2.zero; }
         }
 
+        bool IsSideTrack(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return false;
+            if (sideSpreadTracks != null && sideSpreadTracks.Length > 0)
+            {
+                for (int i = 0; i < sideSpreadTracks.Length; i++)
+                    if (sideSpreadTracks[i] == name) return true;
+                return false;
+            }
+            return name == "front_pines" || name == "mid_trees" || name == "left_trees";
+        }
+
         void FixAspect()
         {
             if (!letterbox169 || cam == null || !Application.isPlaying) return;
@@ -155,6 +173,17 @@ namespace Karkas.TunnelBook
                     y = vanishPoint.y + (y - vanishPoint.y) * grow;
                     w *= grow; h *= grow;
                     s = s2;
+                }
+
+                // side tree spread: extra width around the road (vanishPoint.x), not a change of depth.
+                // 0 at the start of the walk (s = 1, so the first slide still matches), then the left and
+                // right trees move apart as the layer grows. Matches the presentation: slides 30→20.
+                if (sideSpreadStrength > 0.0001f && IsSideTrack(t.name))
+                {
+                    float spread = 1f + sideSpreadStrength * Mathf.Max(0f, s - 1f);
+                    float vx = vanishPoint.x;
+                    x = vx + (x - vx) * spread;
+                    w *= spread;
                 }
 
                 float depth = Mathf.Max(minDepth, t.depth / s);
