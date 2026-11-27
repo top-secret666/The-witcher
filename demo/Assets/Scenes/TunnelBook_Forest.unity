@@ -242,10 +242,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Karkas.TunnelBook.TunnelBookCamera
   maxForward: 36
   edgeEase: 4
-  walkSpeed: 1.25
+  walkSpeed: 2.2
   slowFactor: 0.55
-  acceleration: 1.6
-  deceleration: 2.4
+  acceleration: 2.75
+  deceleration: 4.11
   autoWalk: 0
   strideLength: 1.45
   bobVertical: 0.04

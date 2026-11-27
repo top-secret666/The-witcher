@@ -10,7 +10,7 @@ namespace Karkas.TunnelBook
     /// move closer to the camera, so the perspective, the head bob parallax and the depth order are real.
     /// Blur follows the Artistic Blur radius of each slide (smooth blend between pre-blurred textures).
     /// Two extras on top of the slide data:
-    ///  - layer lag: near cards follow the head bob a little more and about 0.05 s later than far cards (secondary motion);
+    ///  - layer drag: near pines follow the head bob at 100% with a 0.04 s delay, mid layers at 50%, far sky at 5%;
     ///  - calm far layers: the far sky/tower grows less over the walk than on the slides;
     ///  - side tree spread: pines and trees left and right of the road start close to the path
     ///    (slide 30) and move apart as we walk, opening the view (as in the presentation).
@@ -40,12 +40,15 @@ namespace Karkas.TunnelBook
         public float minDepth = 2.5f;
         public bool letterbox169 = true;
 
-        [Header("Layer lag (near cards follow the bob later and a bit more)")]
+        [Header("Layer drag (how much each card follows the head bob)")]
         public bool layerLag = true;
-        public float layerLagTime = 0.05f;     // seconds of delay for the nearest cards (0 = off)
-        public float layerNearGain = 0.25f;    // extra follow of the nearest cards, 0.25 = 25% more (0 = off)
-        public float layerNearDepth = 6f;      // cards this close (metres) get the full effect
-        public float layerFarDepth = 40f;      // cards this far (metres) get none
+        public float layerLagTime = 0.04f;     // seconds of delay (0 = off)
+        [Range(0f, 1.5f)] public float layerNearAmp = 1.00f;  // pines: 100% of the delayed bob
+        [Range(0f, 1.5f)] public float layerMidAmp = 0.50f;   // rocks and path: 50%
+        [Range(0f, 1.5f)] public float layerFarAmp = 0.05f;   // moon and tower: 5%
+        public float layerNearDepth = 10f;     // metres, front pines sit around 9
+        public float layerMidDepth = 40f;      // mid rocks sit around 34
+        public float layerFarDepth = 150f;     // sky / tower
 
         [Header("Calm far layers (sky and tower)")]
         public float farCalmDepth = 140f;      // only cards at this depth or farther
@@ -110,6 +113,15 @@ namespace Karkas.TunnelBook
             if (layerLagTime > 0.0001f && dt > 0f)
                 lagBob = Vector2.SmoothDamp(lagBob, curBob, ref lagBobVel, layerLagTime, Mathf.Infinity, dt);
             else { lagBob = curBob; lagBobVel = Vector2.zero; }
+        }
+
+        // 100% at and nearer than layerNearDepth, 50% at mid, 5% at and farther than far
+        float DragAmp(float depth)
+        {
+            if (depth <= layerNearDepth) return layerNearAmp;
+            if (depth <= layerMidDepth)
+                return Mathf.Lerp(layerNearAmp, layerMidAmp, Mathf.InverseLerp(layerNearDepth, layerMidDepth, depth));
+            return Mathf.Lerp(layerMidAmp, layerFarAmp, Mathf.InverseLerp(layerMidDepth, layerFarDepth, depth));
         }
 
         bool IsSideTrack(string name)
@@ -196,16 +208,17 @@ namespace Karkas.TunnelBook
                 var tr = r.transform;
                 float px = (xf + wf * 0.5f - 0.5f) * visW, py = -(yf + hf * 0.5f - 0.5f) * visH;
 
-                // layer lag: the camera moves by curBob, a near card moves by 'off', so on screen it follows
-                // (1 + gain) * the delayed bob. Far cards get off = 0 and show the plain bob.
+                // layer drag: the card follows a delayed copy of the head bob, stronger when closer.
+                // Near pines: 100% of the bob, 0.04 s late. Mid (rocks, path): 50%. Far (moon, tower): 5%.
+                // The camera itself still sways, so the far cards stay almost planted and the near ones
+                // catch up a little later, like cardboard cutouts with a gap between them.
                 if (layerLag && Application.isPlaying)
                 {
-                    float near = Mathf.InverseLerp(layerFarDepth, layerNearDepth, depth);   // 0 far .. 1 near
-                    if (near > 0f)
+                    float amp = DragAmp(depth);
+                    if (amp > 0.0001f)
                     {
-                        Vector2 mix = Vector2.Lerp(curBob, lagBob, near);
-                        Vector2 off = curBob - (1f + layerNearGain * near) * mix;
-                        px += off.x; py += off.y;
+                        px += lagBob.x * amp;
+                        py += lagBob.y * amp;
                     }
                 }
                 tr.localPosition = new Vector3(px, py, depth);

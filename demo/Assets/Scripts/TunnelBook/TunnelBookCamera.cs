@@ -11,7 +11,7 @@ namespace Karkas.TunnelBook
     /// Speed has smooth acceleration and braking, the head bob follows the distance walked (steps).
     ///
     /// Step model (one step = the head goes down fast onto the foot and comes up slowly):
-    ///  - step curve: AnimationCurve, sharp dip, slow rise, phase comes from the distance walked;
+    ///  - step curve: AnimationCurve, rise over 70% of the step, sharp drop over the last 30%; phase comes from the distance walked;
     ///  - heel strike: a small push forward right after the foot lands (the speed is balanced, the average stays the same),
     ///    a spring kick down, a little roll toward the foot that carries the weight, a short landing dip;
     ///  - a tiny Perlin "trauma" shake only for a moment after each footfall (nothing shakes while standing);
@@ -36,10 +36,10 @@ namespace Karkas.TunnelBook
         public float edgeEase = 4.0f;         // braking distance before the shore
 
         [Header("Walking")]
-        public float walkSpeed = 1.7f;        // m/s
+        public float walkSpeed = 2.2f;        // m/s
         public float slowFactor = 0.55f;      // with Shift
-        public float acceleration = 2.18f;    // m/s^2 (about 0.8 s to full speed)
-        public float deceleration = 3.26f;
+        public float acceleration = 2.75f;    // m/s^2 (about 0.8 s to full speed)
+        public float deceleration = 4.11f;
         public bool autoWalk = false;         // off by default, T toggles
 
         [Header("Head bob (synced to steps)")]
@@ -102,11 +102,13 @@ namespace Karkas.TunnelBook
         {
             // time = part of one step after the foot plant, value = head height.
             // falls fast just before the plant, rises slowly after it.
+            // u = 0 at the foot plant (lowest). Rise takes 70% of the step, the drop into
+            // the next plant takes 30% (faster than a sine, closer to a real heel strike).
             return new AnimationCurve(
-                new Keyframe(0.00f, 0.00f, 0.0f, 0.0f),
-                new Keyframe(0.30f, 0.52f, 1.6f, 1.6f),
-                new Keyframe(0.62f, 1.00f, 0.0f, 0.0f),
-                new Keyframe(1.00f, 0.00f, -2.4f, 0.0f));
+                new Keyframe(0.00f, 0.00f, 0.0f, 0.6f),
+                new Keyframe(0.35f, 0.62f, 1.1f, 1.1f),
+                new Keyframe(0.70f, 1.00f, 0.0f, 0.0f),
+                new Keyframe(1.00f, 0.00f, -3.3f, 0.0f));
         }
 
         void Start()
