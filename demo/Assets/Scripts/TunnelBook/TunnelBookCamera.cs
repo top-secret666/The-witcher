@@ -9,6 +9,8 @@ namespace Karkas.TunnelBook
     /// First person walk for the tunnel book. The player looks only forward and walks only forward.
     /// W / Up = walk, Shift = slower, T = auto-walk on/off, R = back to the start.
     /// Speed has smooth acceleration and braking, the head bob follows the distance walked (steps).
+    /// Vertical bob is a damped spring (a little weight and overshoot when a foot lands)
+    /// plus a slight forward lean on each step.
     /// </summary>
     public class TunnelBookCamera : MonoBehaviour
     {
@@ -16,14 +18,14 @@ namespace Karkas.TunnelBook
         public static float Progress { get; private set; }
 
         [Header("Path")]
-        public float maxForward = 36f;        // metres of walking from slide 30 to slide 1 (the shore)
+        public float maxForward = 36f;        // metres of walking from slide 30 to slide 2 (the shore)
         public float edgeEase = 4.0f;         // braking distance before the shore
 
         [Header("Walking")]
-        public float walkSpeed = 1.25f;       // m/s
+        public float walkSpeed = 1.7f;        // m/s
         public float slowFactor = 0.55f;      // with Shift
-        public float acceleration = 1.6f;     // m/s^2 (about 0.8 s to full speed)
-        public float deceleration = 2.4f;
+        public float acceleration = 2.18f;    // m/s^2 (about 0.8 s to full speed)
+        public float deceleration = 3.26f;
         public bool autoWalk = false;         // off by default, T toggles
 
         [Header("Head bob (synced to steps)")]
@@ -34,6 +36,12 @@ namespace Karkas.TunnelBook
         public float bobYawDegrees = 0.08f;
         public float rollDegrees = 0.20f;
         public float bobBlendTime = 0.35f;
+
+        [Header("Spring and lean")]
+        public float springOmega = 11f;       // rad/s, stiffness of the vertical spring
+        public float springDamping = 0.42f;   // underdamped: a little overshoot on footfall
+        public float footfallImpulse = 0.07f; // extra downward velocity when a foot lands, m/s
+        public float leanDegrees = 0.4f;      // slight forward lean at each step
 
         [Header("Breathing (always on, tiny)")]
         public float driftPosition = 0.016f;
@@ -49,6 +57,9 @@ namespace Karkas.TunnelBook
         float phase;
         float bobAmount, bobAmountVel;
         float hintTimer;
+        float springY, springYv;
+        float springLean, springLeanV;
+        float prevStep = 1f;
 
         void Start()
         {
@@ -78,13 +89,30 @@ namespace Karkas.TunnelBook
 
         static float Smooth01(float t) { t = Mathf.Clamp01(t); return t * t * (3f - 2f * t); }
 
+        static void SpringTo(ref float x, ref float v, float target, float omega, float zeta, float dt)
+        {
+            // Hooke's law with damping: x'' = ω²(target − x) − 2ζω v
+            float a = omega * omega * (target - x) - 2f * zeta * omega * v;
+            v += a * dt;
+            x += v * dt;
+        }
+
+        void ResetWalk()
+        {
+            distance = 0f; speed = 0f; phase = 0f;
+            bobAmount = 0f; bobAmountVel = 0f;
+            springY = 0f; springYv = 0f;
+            springLean = 0f; springLeanV = 0f;
+            prevStep = 1f;
+        }
+
         void Update()
         {
             float dt = Mathf.Min(Time.deltaTime, 0.05f);
             hintTimer += dt;
             ReadInput(out bool fwd, out bool slow, out bool toggle, out bool restart);
             if (toggle) autoWalk = !autoWalk;
-            if (restart) { distance = 0f; speed = 0f; phase = 0f; }
+            if (restart) ResetWalk();
 
             bool walk = fwd || autoWalk;
             float target = walk ? walkSpeed * (slow ? slowFactor : 1f) : 0f;
@@ -105,11 +133,23 @@ namespace Karkas.TunnelBook
             bobAmount = Mathf.SmoothDamp(bobAmount, moving, ref bobAmountVel, bobBlendTime);
 
             float step = Mathf.Cos(phase * 2f);                  // two steps per cycle
-            float bobY = (step - 1f) * 0.5f * bobVertical * bobAmount;          // lowest when a foot lands
+            float yTarget = (step - 1f) * 0.5f * bobVertical * bobAmount;          // lowest when a foot lands
+            // kick the spring downward on footfall so the landing has a little weight
+            if (bobAmount > 0.05f && prevStep > -0.92f && step <= -0.92f)
+                springYv -= footfallImpulse * bobAmount;
+            prevStep = step;
+            SpringTo(ref springY, ref springYv, yTarget, springOmega, springDamping, dt);
+            float bobY = springY;
+
             float bobX = Mathf.Sin(phase) * bobSide * bobAmount;
             float pitch = Mathf.Sin(phase * 2f - 0.5f) * bobPitchDegrees * bobAmount;
             float yaw = Mathf.Sin(phase + 0.9f) * bobYawDegrees * bobAmount;
             float roll = Mathf.Sin(phase) * rollDegrees * bobAmount;
+
+            // slight forward lean (pitch down) that peaks as the foot lands, also sprung
+            float leanTarget = (1f - step) * 0.5f * leanDegrees * bobAmount;
+            SpringTo(ref springLean, ref springLeanV, leanTarget, springOmega, springDamping, dt);
+            pitch += springLean;
 
             // ----- breathing -----
             float n = Time.time;
