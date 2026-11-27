@@ -9,6 +9,9 @@ namespace Karkas.TunnelBook
     /// it has exactly the position and size it has on the slides (data: TunnelBookWalk.json). Cards that grow
     /// move closer to the camera, so the perspective, the head bob parallax and the depth order are real.
     /// Blur follows the Artistic Blur radius of each slide (smooth blend between pre-blurred textures).
+    /// Two extras on top of the slide data:
+    ///  - layer lag: near cards follow the head bob a little more and about 0.05 s later than far cards (secondary motion);
+    ///  - calm far layers: the far sky/tower grows less over the walk than on the slides.
     /// </summary>
     [ExecuteAlways]
     public class TunnelBookDirector : MonoBehaviour
@@ -35,12 +38,25 @@ namespace Karkas.TunnelBook
         public float minDepth = 2.5f;
         public bool letterbox169 = true;
 
+        [Header("Layer lag (near cards follow the bob later and a bit more)")]
+        public bool layerLag = true;
+        public float layerLagTime = 0.05f;     // seconds of delay for the nearest cards (0 = off)
+        public float layerNearGain = 0.25f;    // extra follow of the nearest cards, 0.25 = 25% more (0 = off)
+        public float layerNearDepth = 6f;      // cards this close (metres) get the full effect
+        public float layerFarDepth = 40f;      // cards this far (metres) get none
+
+        [Header("Calm far layers (sky and tower)")]
+        public float farCalmDepth = 140f;      // only cards at this depth or farther
+        [Range(0f, 1f)] public float farGrowthKeep = 0.45f; // 1 = like the slides (about +16%), 0.45 = about +7%
+        public Vector2 vanishPoint = new Vector2(0.5f, 0.6f);  // screen point the far cards grow from
+
         Doc doc;
         Material[] mats;
         TrackData[] td;
         int[] bracket;
         Camera cam;
         float lastAspect;
+        Vector2 curBob, lagBob, lagBobVel;
         static readonly int BlendId = Shader.PropertyToID("_Blend");
         static readonly int TintId = Shader.PropertyToID("_Tint");
         static readonly int TexAId = Shader.PropertyToID("_MainTex");
@@ -75,8 +91,19 @@ namespace Karkas.TunnelBook
         void LateUpdate()
         {
             if (!Application.isPlaying) return;
+            UpdateLag();
             Apply(TunnelBookCamera.Progress);
             FixAspect();
+        }
+
+        // the camera script writes its offset in Update, here it is smoothed with a short delay
+        void UpdateLag()
+        {
+            curBob = TunnelBookCamera.BobOffset;
+            float dt = Time.deltaTime;
+            if (layerLagTime > 0.0001f && dt > 0f)
+                lagBob = Vector2.SmoothDamp(lagBob, curBob, ref lagBobVel, layerLagTime, Mathf.Infinity, dt);
+            else { lagBob = curBob; lagBobVel = Vector2.zero; }
         }
 
         void FixAspect()
@@ -118,6 +145,18 @@ namespace Karkas.TunnelBook
 
                 // the card comes closer when it grows on the slides
                 float s = Mathf.Max(0.05f, w / t.wref);
+
+                // calm far layers: the sky and tower grow only a part of what the slides do (start stays exactly as on slide 30)
+                if (farGrowthKeep < 0.999f && t.depth >= farCalmDepth)
+                {
+                    float s2 = Mathf.Max(0.05f, 1f + (s - 1f) * farGrowthKeep);
+                    float grow = s2 / s;
+                    x = vanishPoint.x + (x - vanishPoint.x) * grow;
+                    y = vanishPoint.y + (y - vanishPoint.y) * grow;
+                    w *= grow; h *= grow;
+                    s = s2;
+                }
+
                 float depth = Mathf.Max(minDepth, t.depth / s);
                 float visH = 2f * depth * tanH;
                 float visW = visH * aspect;
@@ -126,7 +165,21 @@ namespace Karkas.TunnelBook
                 float wf = w * (1f + pl + pr), hf = h * (1f + pt + pb);
                 float xf = x - pl * w, yf = y - pt * h;
                 var tr = r.transform;
-                tr.localPosition = new Vector3((xf + wf * 0.5f - 0.5f) * visW, -(yf + hf * 0.5f - 0.5f) * visH, depth);
+                float px = (xf + wf * 0.5f - 0.5f) * visW, py = -(yf + hf * 0.5f - 0.5f) * visH;
+
+                // layer lag: the camera moves by curBob, a near card moves by 'off', so on screen it follows
+                // (1 + gain) * the delayed bob. Far cards get off = 0 and show the plain bob.
+                if (layerLag && Application.isPlaying)
+                {
+                    float near = Mathf.InverseLerp(layerFarDepth, layerNearDepth, depth);   // 0 far .. 1 near
+                    if (near > 0f)
+                    {
+                        Vector2 mix = Vector2.Lerp(curBob, lagBob, near);
+                        Vector2 off = curBob - (1f + layerNearGain * near) * mix;
+                        px += off.x; py += off.y;
+                    }
+                }
+                tr.localPosition = new Vector3(px, py, depth);
                 tr.localScale = new Vector3(wf * visW, hf * visH, 1f);
 
                 // blur: bracket two pre-blurred textures by the radius
