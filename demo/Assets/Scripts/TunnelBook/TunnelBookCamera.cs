@@ -28,16 +28,16 @@ namespace Karkas.TunnelBook
 
         [Header("Head bob (synced to steps)")]
         public float strideLength = 1.45f;    // one left+right cycle, metres
-        public float bobVertical = 0.04f;     // metres
-        public float bobSide = 0.05f;         // metres, gives the near cards visible parallax
-        public float bobPitchDegrees = 0.32f; // nod at every step
-        public float bobYawDegrees = 0.12f;
-        public float rollDegrees = 0.30f;
+        public float bobVertical = 0.027f;     // metres
+        public float bobSide = 0.033f;         // metres, gives the near cards visible parallax
+        public float bobPitchDegrees = 0.21f; // nod at every step
+        public float bobYawDegrees = 0.08f;
+        public float rollDegrees = 0.20f;
         public float bobBlendTime = 0.35f;
 
         [Header("Breathing (always on, tiny)")]
-        public float driftPosition = 0.02f;
-        public float driftDegrees = 0.08f;
+        public float driftPosition = 0.016f;
+        public float driftDegrees = 0.065f;
 
         [Header("UI")]
         public bool showHint = true;
