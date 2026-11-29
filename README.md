@@ -1,4 +1,7 @@
-<p align="center"><img src="docs/preview.gif" width="100%"></p>
+
+<p align="center">
+  <video src="https://github.com/user-attachments/assets/93aabcbe-6ccb-4108-bb6e-c09519a0e8c6" width="720" controls></video>
+</p>
 <p align="center"><sub><i>The trailer may not match the current version of the game build.</i></sub></p>
 <h1 align="center">THE WITCHER</h1>
 <h3 align="center">Chapter 1 — Pixel Prototype</h3>
