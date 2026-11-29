@@ -1,3 +1,4 @@
+<p align="center"><img src="preview.gif" width="100%"></p>
 <h1 align="center">THE WITCHER</h1>
 <h3 align="center">Chapter 1 — Pixel Prototype</h3>
 
