@@ -1,6 +1,6 @@
 
 <p align="center">
-  <video src="https://github.com/user-attachments/assets/93aabcbe-6ccb-4108-bb6e-c09519a0e8c6" width="720" controls></video>
+  <video src="docs/trailer.mp4" width="720" controls></video>
 </p>
 <p align="center"><sub><i>The trailer may not match the current version of the game build.</i></sub></p>
 <h1 align="center">THE WITCHER</h1>
