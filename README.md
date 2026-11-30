@@ -37,8 +37,15 @@ If the direct link fails, the file is on [**Releases**](https://github.com/top-s
 ---
 
 ## About
-
-This is my first serious pet project and an attempt to build my own engine.
+This is my first serious pet project: a pixel-art prototype built on **my own Java engine** (Swing, no third-party game frameworks).
+The prototype was used to test the core loop: the shop, the contract, the Wolf boss fight and the choice at the end.
+### What's next: Unity demo
+The project has grown beyond the prototype. I'm now building a **demo in Unity (C#)** based on the same ideas:
+- an **original dark-fantasy setting** (moving away from The Witcher universe);
+- the Wolf, the Bear and the Viper return as minions of the main bosses;
+- pixel pseudo-3D scenes, a visual-novel layer and short play sessions.
+The Unity demo is in active development and is not public yet.
+> The Witcher names, medallions and art in this prototype are temporary placeholders for a non-commercial student project. All rights to The Witcher belong to CD PROJEKT RED.
 
 ##  Testing
  xDefox -> [**Bug Report**](https://github.com/xDefox/Witcher_game_qa_report)
@@ -98,7 +105,8 @@ python dev\tools\make_release_zip.py --version 1.1.0
 
 <p align="center">
   <sub>
-    Pet project · Dana Stukalova · VGTU · 2024–2026<br>
+      Pet project · Dana Stukalova · VGTU · 2024–2026<br>
+      Java prototype (own engine) → Unity demo (in development)<br>
     <a href="https://github.com/top-secret666/the-witcher/releases">Releases</a>
     ·
     <a href="docs/chapter1_journey_checklist.md">Playthrough</a>
